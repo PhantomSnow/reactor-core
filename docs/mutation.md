@@ -115,3 +115,20 @@ index reset, after which it kills M01 in under half a second as well.
   the score says how well *those* risks are checked.
 - The mutants were proposed by an AI assistant and reviewed by hand; each one was checked to
   compile and to change behaviour that the specification cares about.
+
+## Extra check: the opposite-direction mutant (not in the 21)
+
+M02 (`<` → `<=` in `make_space`) only wastes memory: Buffer grows where compacting would do, and the
+data stays correct. To see whether the baseline tests also miss the dangerous direction, the
+condition was changed by hand so that Buffer compacts even when the room is one byte short
+(`len + kCheapPrepend - 1`). Measured 2026-12-16, GCC, `-fsanitize=address,undefined`,
+`tests/buffer_test.cpp` only:
+
+| Tests | Debug build | Release build (`-DNDEBUG`) |
+| --- | --- | --- |
+| `baseline` (6 tests) | 6 passed, 0 failed | 6 passed, 0 failed |
+| current (commit `cbe960c`) | B-05 fails `assert(writable_bytes() >= len)` | ASan heap-buffer-overflow in B-05 |
+
+The baseline tests never reach the "one byte short" state, so no out-of-bounds write happens and
+ASan has nothing to report. This mutant was not used when writing the tests, but it is a single
+example and is not counted in the mutation score.
