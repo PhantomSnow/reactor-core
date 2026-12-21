@@ -122,6 +122,7 @@ and a new `tests/tcp_connection_test.cpp` (#4, #5, #26). Each case below traces 
 | B-12 | `read_fd` with W + 1 bytes pending | BVA n = W + 1 |
 | B-13 | `read_fd` with W ≥ 65 536 (large buffer) | EP one iovec, BVA 65 536 |
 | B-14 | `find_crlf` on `\r` alone at the end returns null; at index 0 returns `peek()` | EP / BVA CRLF |
+| B-15 | Append exactly W bytes when P > 8: nothing moves, capacity unchanged | BVA len = W with a front gap |
 | T-01 | Past and zero-delay timers fire on the next loop iteration | EP past/now, BVA −1 ms, 0 |
 | T-02 | 50 µs timer fires (clamp path) | EP < 100 µs |
 | T-03 | Several timers with the same expiry all fire (order not guaranteed) | EP equal expiry |
@@ -143,9 +144,12 @@ and a new `tests/tcp_connection_test.cpp` (#4, #5, #26). Each case below traces 
 | C-04 | Peer resets while 1 MiB is queued: no crash, connection closes | EP reset while queued (risk 3) |
 | C-05 | Kernel send buffer already full: the whole message is queued and delivered later | BVA 0 bytes left (EAGAIN) |
 | C-06 | Small send is written directly and the write-complete callback runs; owner destroys the open connection | EP fits, BVA 4 bytes |
+| C-07 | `send` while disconnecting with output still queued is dropped; the peer sees only the earlier data | EP disconnecting with non-empty output |
+| C-08 | `force_close` while disconnecting (peer not reading) closes at once | EP force_close while disconnecting |
 
 C-04 to C-06 and the extra C-01 to C-03 variants were added while writing the tests (#26), when the
-partitions above turned out to be wider than the three cases first planned.
+partitions above turned out to be wider than the three cases first planned. B-15, C-07 and C-08
+were added after the mutation run (docs/mutation.md) showed three partitions that no test checked.
 
 ## 7. Intentionally uncovered branches
 

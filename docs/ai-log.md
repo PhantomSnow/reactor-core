@@ -67,6 +67,16 @@ Add one entry each time AI meaningfully shapes code, tests, seeds or docs.
   - The planned three cases (C-01..C-03) did not cover the paths that caused the variation; C-04..C-06 and extra variants were added after reading the uncovered-branch list
 - **Good prompt candidate for the report?** yes: the prompt states measurable goals (coverage target, stability under three sanitizers, report actual numbers), which made every result checkable
 
+### 2026-12-09 — Mutation score and three tests found by it
+
+- **Tool:** Claude
+- **Task:** Measure how many seeded bugs the original tests and the current tests catch, and close any real gaps found
+- **Prompt:** the user accepted the proposal "有系統的 mutation score：在 Buffer、Timer、TcpConnection 植入約 20 個 mutant，分別算「原本測試」和「新測試」的殺死率" with "好"
+- **Output used:** `scripts/mutation_score.py`, `docs/mutation.md`, `docs/mutation-results.md` (generated), tests B-15, C-07, C-08, rows in `docs/test-strategy.md`
+- **Verification:** the script refuses to run unless the unmutated code passes; every mutant string must match exactly once. Results from actual runs: baseline 8/21, after #26 17/21, now 20/21. The new tests pass 3 times under ASan, UBSan and TSan. Branch coverage measured 3 times before and after the new tests in the same environment: 393/520 both times (so the tests add checking, not coverage)
+- **What you had to fix:** none of the generated code failed, but the first result needed reading before it could be reported: four survivors were each traced to a reason. Three were missing partitions (now B-15, C-07, C-08). The fourth (M20) is argued to be equivalent on Linux, and is reported as a survivor, not counted as killed
+- **Good prompt candidate for the report?** yes: a short prompt with a measurable outcome (kill rate before vs. after) gave a result that can be checked by rerunning one script
+
 ## LLM seed experiment (optional AI theme)
 
 | Harness | Seed set | Corpus size | Coverage @10 min | Coverage @60 min |

@@ -282,6 +282,41 @@ TEST(c03_force_close_closes_once) {
     CHECK_EQ(fx.down, 1);
 }
 
+// C-07  EP send() while kDisconnecting with output still queued: the data must be dropped, not
+//       appended behind the queue and flushed before FIN (found by mutant M12, docs/mutation.md)
+TEST(c07_send_while_disconnecting_is_dropped) {
+    ConnFixture fx(/*small_socket_buffers=*/true);
+    const std::string payload = pattern(1024 * 1024);
+    fx.conn->send(payload);
+    CHECK(fx.conn->output_buffer()->readable_bytes() > 0);
+    fx.conn->shutdown();  // kDisconnecting, FIN waits for the flush
+    const std::size_t queued = fx.conn->output_buffer()->readable_bytes();
+    fx.conn->send("LATE");
+    CHECK_EQ(fx.conn->output_buffer()->readable_bytes(), queued);
+
+    std::atomic<bool> reader_done{false};
+    std::string got;
+    std::thread reader([&] {
+        got = read_until_eof(fx.client);
+        reader_done = true;
+    });
+    CHECK(fx.pump([&] { return reader_done.load(); }));
+    reader.join();
+    CHECK(got == payload);
+}
+
+// C-08  EP force_close() while kDisconnecting (shutdown waiting for a flush the peer never reads):
+//       the connection closes at once instead of waiting forever (found by mutant M21)
+TEST(c08_force_close_while_disconnecting) {
+    ConnFixture fx(/*small_socket_buffers=*/true);
+    fx.conn->send(pattern(1024 * 1024));
+    CHECK(fx.conn->output_buffer()->readable_bytes() > 0);
+    fx.conn->shutdown();
+    fx.conn->force_close();
+    CHECK(fx.pump([&] { return fx.down == 1; }));
+    CHECK_EQ(fx.closed, 1);
+}
+
 // C-04  EP peer resets the connection: the next send fails with EPIPE/ECONNRESET, nothing is
 //       buffered, and the connection is closed by the loop
 TEST(c04_peer_reset_then_send) {
