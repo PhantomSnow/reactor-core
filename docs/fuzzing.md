@@ -153,6 +153,33 @@ The new check was first run on the unmodified library (2 runs × 120 s, 4.35 mil
 crash), so it does not report false failures. The 3 × 1 hour campaign above was run *before* this
 check was added; the weekly `fuzz-long` workflow runs the current harness.
 
+### Second campaign with the stronger oracle (2026-12-16)
+
+Because the first campaign used the weaker oracle (it could not see M01), the campaign was run again
+with the current harness (index-reset invariant included) on the code after the #9 refactor
+(commit `cbe960c`). Same environment and command as above
+(`python3 scripts/fuzz_campaign.py campaign --runs 3 --seconds 3600`, 2 vCPUs, Clang 18.1.3,
+ASan + UBSan).
+
+| Run (seed) | Time | Executions | Speed | cov / ft | Corpus files | Result |
+| --- | ---: | ---: | ---: | --- | ---: | --- |
+| 1 | 3601 s | 44,676,648 | 12,406/s | 232 / 1605 | 361 | no crash |
+| 2 | 3601 s | 39,511,076 | 10,972/s | 232 / 1605 | 372 | no crash |
+| 3 | 3602 s | 52,926,354 | 14,697/s | 232 / 1604 | 352 | no crash |
+| **Total** | 3 h | **137,114,078** | | | merged 359 | **no crash** |
+
+| Run | 1 min | 5 min | 15 min | 30 min | 60 min |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 232 / 1576 | 232 / 1602 | 232 / 1602 | 232 / 1603 | 232 / 1605 |
+| 2 | 232 / 1575 | 232 / 1597 | 232 / 1598 | 232 / 1604 | 232 / 1605 |
+| 3 | 232 / 1584 | 232 / 1593 | 232 / 1597 | 232 / 1602 | 232 / 1604 |
+
+- Both the harness (new invariant) and the library (#9) changed since the first campaign, so the
+  edge count (232 vs 229) and the total executions (137,114,078 vs 147,006,662) are not directly
+  comparable. As in the first campaign, all three runs reach their final edge count within the
+  first minute.
+- First and second campaign together: 284,120,740 executions, no crash.
+
 Unit tests and fuzzer complement each other: the fuzzer finds M02–M04 in under a second without
 anyone working out the boundary, while the unit tests are the only thing that reaches `read_fd`.
 
