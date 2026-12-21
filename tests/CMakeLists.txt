@@ -5,6 +5,7 @@ set(TINYNET_TESTS
     eventloop_test
     tcp_server_test
     timer_test
+    tcp_connection_test
 )
 
 foreach(test_name IN LISTS TINYNET_TESTS)

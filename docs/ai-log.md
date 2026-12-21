@@ -54,6 +54,19 @@ Add one entry each time AI meaningfully shapes code, tests, seeds or docs.
 - **What you had to fix:** the unsigned-underflow bug in the AI-written harness (kept as a regression input)
 - **Good prompt candidate for the report?** no, but a good **verification** example: AI-written test code can itself be wrong
 
+### 2026-11-30 — TcpConnection tests C-01..C-06 and deterministic coverage (#26)
+
+- **Tool:** Claude
+- **Task:** Design and write TcpConnection tests for the C-cases of the test strategy, raise library branch coverage to 70%, and remove the run-to-run coverage variation
+- **Prompt:** a structured task list from the user: "【1】C-01–C-03：TcpConnection 測試（最優先）… 目標：TcpConnection 的 branch coverage 從 32–40% 明顯提高，整體 branch coverage 達到 70% 以上 … 順便處理 coverage 每次量都會跳動的問題 … 要能在 sanitizer（ASan/UBSan/TSan）下穩定通過"
+- **Output used:** `tests/tcp_connection_test.cpp` (12 tests), `tests/CMakeLists.txt`, TSan added to the CI sanitizer matrix, `docs/test-strategy.md`, `docs/coverage.md`
+- **Verification:** each sanitizer build (ASan, UBSan, TSan) ran the new tests 10 times and a plain build 50 times, all passing; the whole suite passes under all three sanitizers; coverage measured 10 times with identical results; the remaining variation was found by diffing per-branch hit counts between runs instead of guessing
+- **What you had to fix (AI mistakes):**
+  - The first version shrank both the server's send buffer and the client's receive buffer to 4 KB. The 1 MiB flush then ran at a few dozen KB/s (tiny TCP windows), the 3 s timeout expired, and the test hung in `join()`. Only the server's send buffer is shrunk now
+  - A test expected the peer to see EOF after `force_close()`. That was a wrong assumption about the library: the fd is closed only when the `TcpConnection` is destroyed. The test now checks the connection's state and callbacks
+  - The planned three cases (C-01..C-03) did not cover the paths that caused the variation; C-04..C-06 and extra variants were added after reading the uncovered-branch list
+- **Good prompt candidate for the report?** yes: the prompt states measurable goals (coverage target, stability under three sanitizers, report actual numbers), which made every result checkable
+
 ## LLM seed experiment (optional AI theme)
 
 | Harness | Seed set | Corpus size | Coverage @10 min | Coverage @60 min |
