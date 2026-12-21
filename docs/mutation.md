@@ -100,6 +100,13 @@ The guard is still useful as defence on other kernels, and the code comment says
 try to kill M20 with fault injection; it is reported as an assumed-equivalent survivor, not as a
 kill.
 
+## The fuzzer against the same mutants
+
+The Buffer fuzzer was also run against the six Buffer mutants (3 seeds each, see
+`docs/fuzzing.md`). It kills M02, M03, M04 and M06 in under a second every time. It cannot reach
+M05 (`read_fd` is not called by the harness), and it missed M01 until its oracle got a check for
+index reset, after which it kills M01 in under half a second as well.
+
 ## Limitations
 
 - 21 hand-chosen mutants are a sample, not an automatic exhaustive set (a tool such as Mull would

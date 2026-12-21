@@ -77,6 +77,16 @@ Add one entry each time AI meaningfully shapes code, tests, seeds or docs.
 - **What you had to fix:** none of the generated code failed, but the first result needed reading before it could be reported: four survivors were each traced to a reason. Three were missing partitions (now B-15, C-07, C-08). The fourth (M20) is argued to be equivalent on Linux, and is reported as a survivor, not counted as killed
 - **Good prompt candidate for the report?** yes: a short prompt with a measurable outcome (kill rate before vs. after) gave a result that can be checked by rerunning one script
 
+### 2026-12-10 — Repeated fuzzing and the fuzzer against the mutants
+
+- **Tool:** Claude
+- **Task:** Run the Buffer fuzzer repeatedly for longer, record each run, and measure which mutants the fuzzer finds
+- **Prompt:** "好 重複的fuzzing" (OK, repeated fuzzing), after the AI compared our fuzzing (5 minutes) with other groups (24 h, 4 × 10^8 executions)
+- **Output used:** `scripts/fuzz_campaign.py`, `.github/workflows/fuzz-long.yml`, a new invariant in `fuzz/buffer_fuzzer.cpp`, sections in `docs/fuzzing.md` and `docs/mutation.md`, `fuzz-results/` added to `.gitignore`
+- **Verification:** the script was smoke-tested with 20-second runs before the real campaign. All numbers in the docs are copied from the script's output: 3 × 3 600 s, 147 006 662 executions, no crash; the fuzzer killed M02, M03, M04 and M06 in all 3 seeds and missed M01 and M05. The new harness check was run on the unmodified library first (2 × 120 s, no crash) and then killed M01 in all 3 seeds
+- **What you had to fix:** the first harness oracle could not see M01 (data stays correct, only the index is not reset); found by running the fuzzer against the mutants, fixed by adding the reset invariant. Same seed did not always give the same number of executions to a crash between separate invocations (M04 seed 1: 9 950 in a smoke test, 5 392 in the recorded run), so only the recorded run is reported
+- **Good prompt candidate for the report?** no
+
 ## LLM seed experiment (optional AI theme)
 
 | Harness | Seed set | Corpus size | Coverage @10 min | Coverage @60 min |

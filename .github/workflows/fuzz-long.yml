@@ -1,0 +1,46 @@
+name: fuzz-long
+
+# Longer, repeated fuzzing of the Buffer harness (docs/fuzzing.md, "Repeated runs").
+# Not run on pull requests: the 60-second fuzz job in ci.yml covers those.
+on:
+  schedule:
+    - cron: "17 18 * * 6"  # weekly, Sunday 02:17 Taiwan time
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: "Independent runs (different seeds), in parallel"
+        default: "3"
+      seconds:
+        description: "Length of each run in seconds"
+        default: "3600"
+
+permissions:
+  contents: read
+
+jobs:
+  campaign:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install libFuzzer runtime
+        run: dpkg -s libclang-rt-18-dev >/dev/null 2>&1 || (sudo apt-get update -q && sudo apt-get install -y -q libclang-rt-18-dev)
+      - name: Lower mmap randomization for sanitizers
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - name: Fuzz
+        run: |
+          python3 scripts/fuzz_campaign.py campaign \
+            --runs "${{ inputs.runs || '3' }}" --seconds "${{ inputs.seconds || '3600' }}" \
+            | tee summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Fail if any run crashed
+        run: "! grep -q 'crash-' summary.md"
+      - name: Upload logs, corpora and reproducers
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-long-results
+          path: fuzz-results/
