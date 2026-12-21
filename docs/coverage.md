@@ -61,7 +61,52 @@ timing-dependent paths through `TcpConnection` (63 or 50 of 154 branches). Seven
 
 `Buffer.cpp` and `Timer.cpp` numbers are identical in every run. Totals should therefore be compared
 within the same `TcpConnection` mode: the gain from #4 and #5 is +5 branches in both modes. The
-deterministic TcpConnection tests C-01..C-03 are meant to remove this variation.
+deterministic TcpConnection tests of #26 removed this variation (see below).
+
+### #26 TcpConnection tests (C-01..C-06)
+
+Measured with GCC 11.4, `--coverage -O0 -fprofile-update=atomic`, gcovr 8.8.
+
+**Starting point (2026-11-30, `main` at #25), 3 runs:**
+
+| Run | `TcpConnection.cpp` branches | Library branches |
+| --- | ---: | ---: |
+| 1 | 50 / 154 (32.5%) | 316 / 532 (59.4%) |
+| 2 | 50 / 154 (32.5%) | 316 / 532 (59.4%) |
+| 3 | 50 / 154 (32.5%) | 316 / 532 (59.4%) |
+
+**After #26, 10 runs (all identical):**
+
+| | `TcpConnection.cpp` branches | Library branches |
+| --- | ---: | ---: |
+| Each of runs 1-10 | 109 / 143 (76.2%) | 383 / 520 (73.7%) |
+
+**Why the denominator changed (154 -> 143, 532 -> 520).** `--exclude-throw-branches` removes the
+exception-handling branches the compiler adds, but gcov can only label those branches on lines that
+actually ran. Lines that never ran keep their exception branches in the count, so the baseline's
+denominator was inflated by code the old tests never reached. Two fair comparisons:
+
+| Comparison | `TcpConnection.cpp` before -> after | Library before -> after |
+| --- | --- | --- |
+| Same denominator, exception branches excluded (520 / 143) | 50 -> 109 of 143 (35.0% -> 76.2%) | 316 -> 383 of 520 (60.8% -> 73.7%) |
+| All branches, exception branches included (666 / 176) | 50 -> 109 of 176 (28.4% -> 61.9%) | 316 -> 383 of 666 (47.4% -> 57.5%) |
+
+The covered-branch counts (numerators) are identical under both methods: +59 in `TcpConnection.cpp`,
++67 in the library. The 70% target of the test strategy is met under the project's metric
+(exception branches excluded): 73.7%. Counting exception branches too, the library is at 57.5%.
+
+**The run-to-run variation is gone.** Before #26 the totals had two modes because
+`tcp_server_test`'s 4 MiB echo only sometimes filled the socket send buffer, so `handle_write` and
+the partial-write path in `send_in_loop` ran in some runs and not in others. The new tests build a
+`TcpConnection` directly on a loopback socket pair, drive one `EventLoop` in the test thread, and
+force partial writes and `EAGAIN` by shrinking the server's send buffer. Every path the echo test hit
+by chance is now hit on purpose. The last two branches that still varied (lines 193 and 196: draining
+the output buffer while still connected and without a write-complete callback) were traced by
+diffing per-branch counts between runs, and covered by a dedicated test.
+
+The 34 `TcpConnection.cpp` branches still uncovered are listed with reasons in the test strategy,
+section 7. 20 of them are error paths in `handle_read`/`handle_write` that the event order makes
+unreachable without fault injection.
 
 ### Mutation check for #4
 

@@ -41,12 +41,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sanitizer: [address, undefined]
+        sanitizer: [address, undefined, thread]
     env:
       CC: clang
       CXX: clang++
       ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+      TSAN_OPTIONS: halt_on_error=1
     steps:
       - uses: actions/checkout@v4
       # Newer kernels randomize mmap with more bits than older sanitizer runtimes expect.

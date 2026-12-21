@@ -28,7 +28,7 @@ metric.**
 
 **Out of scope, and why**
 - Performance and benchmarks: not a correctness property; covered by the existing benchmark README
-- Multi-threaded stress testing under TSan: deferred for time; existing tests already run clean under TSan in development
+- Dedicated multi-threaded stress testing: deferred for time. All tests do run under ThreadSanitizer in CI from #26 on, which checks the existing multi-threaded tests for data races
 - `EpollPoller`, `Socket` system-call failure paths: need fault injection into the kernel interface, which is outside the time budget
 - Examples (echo/HTTP servers): demonstration code, not library code
 
@@ -77,9 +77,12 @@ Notation: R = readable bytes, W = writable bytes, P = prependable bytes, `kCheap
 
 | Input | Partitions |
 | --- | --- |
-| `send` while state is | connected · disconnecting · disconnected |
-| `shutdown` with output buffer | empty · non-empty (must flush first) |
-| Peer action | sends data · half-closes (EOF) · resets |
+| `send` while state is | connected · disconnecting · disconnected · closed between queuing (other thread) and running |
+| `send` vs. socket send buffer | fits (written directly) · partly fits (partial write, rest queued) · full (EAGAIN, all queued) · output already queued (append behind it) |
+| `shutdown` with output buffer | empty · non-empty (must flush first) · called again |
+| Output buffer drained while | connected · disconnecting (FIN follows) |
+| Peer action | sends data · half-closes (EOF) · resets while idle · resets while output is queued · resets, then server sends |
+| `force_close` on | open connection · already closed connection · called twice |
 
 ## 5. Boundary value analysis
 
@@ -95,11 +98,13 @@ Notation: R = readable bytes, W = writable bytes, P = prependable bytes, `kCheap
 | Timer delay | 0 and the 100 µs clamp | −1 ms, 0, 50 µs, 1 ms |
 | Timer interval | 0 | 0 (one-shot), 1 ms (repeat) |
 | Repeat count before cancel | 1 | cancel after 1st and after 3rd firing |
+| `send` size vs. kernel send buffer | buffer space left | 4 bytes (fits), 1 MiB with a ~4 KB send buffer (partial), any size with 0 bytes left (EAGAIN) |
+| High-water mark (64 KiB) | buffered size crossing the mark | first crossing fires the callback; a later send while already above it does not |
 
 ## 6. Test cases
 
-Existing tests are kept. New tests are added to `tests/buffer_test.cpp` and a new `tests/timer_test.cpp`
-(#4, #5). Each case below traces to a partition (EP) or boundary (BVA) above.
+Existing tests are kept. New tests are added to `tests/buffer_test.cpp`, a new `tests/timer_test.cpp`
+and a new `tests/tcp_connection_test.cpp` (#4, #5, #26). Each case below traces to a partition (EP) or boundary (BVA) above.
 
 | ID | Case | Covers |
 | --- | --- | --- |
@@ -126,9 +131,21 @@ Existing tests are kept. New tests are added to `tests/buffer_test.cpp` and a ne
 | T-07 | Cancelling a default `TimerId{}` is a no-op | EP default id |
 | T-08 | Destroying a loop with pending timers frees them (checked by ASan leak detection) | EP destruction |
 | T-09 | Repeating timer cancelled after its 1st firing fires exactly once | BVA repeat 1 |
-| C-01 | `send` after the connection is closed is ignored | EP disconnected |
-| C-02 | `shutdown` with pending output flushes before FIN | EP non-empty output |
-| C-03 | Peer half-close triggers the close callback once | EP EOF |
+| C-01 | `send` after the peer closed is ignored; `send(Buffer*)` leaves the caller's buffer untouched | EP disconnected |
+| C-01 | `send` after `shutdown` is ignored; a second `shutdown` is a no-op; the peer only sees EOF | EP disconnecting, shutdown again |
+| C-01 | Sends queued from another thread are dropped if the connection closes first | EP closed between queuing and running |
+| C-02 | `shutdown` with 1 MiB queued: everything arrives in order, then FIN; high-water callback fires once | EP non-empty output, partial write, queued behind; BVA high-water mark |
+| C-02 | Partial write drained while connected, with no write-complete callback | EP drained while connected |
+| C-03 | Peer half-close: data delivered, close callbacks run once, later `force_close` does nothing | EP EOF, force_close on closed |
+| C-03 | `force_close` twice on an open connection closes it once | EP force_close twice |
+| C-04 | Peer reset, then server sends: send fails, nothing is queued, connection closes | EP reset then send |
+| C-04 | Peer resets while the server is idle | EP reset while idle |
+| C-04 | Peer resets while 1 MiB is queued: no crash, connection closes | EP reset while queued (risk 3) |
+| C-05 | Kernel send buffer already full: the whole message is queued and delivered later | BVA 0 bytes left (EAGAIN) |
+| C-06 | Small send is written directly and the write-complete callback runs; owner destroys the open connection | EP fits, BVA 4 bytes |
+
+C-04 to C-06 and the extra C-01 to C-03 variants were added while writing the tests (#26), when the
+partitions above turned out to be wider than the three cases first planned.
 
 ## 7. Intentionally uncovered branches
 
@@ -137,6 +154,12 @@ Existing tests are kept. New tests are added to `tests/buffer_test.cpp` and a ne
 | `Buffer.cpp` `assert(...)` (lines 20, 29, 42, 51) | assertion false | Precondition violations abort by design; covered by fuzzer invariants instead of unit tests |
 | `Timer.cpp` `create_timerfd` (lines 21–22) | `timerfd_create` fails | Requires exhausting file descriptors; system-call failure is out of scope |
 | `Timer.cpp` `delete` statements (lines 40, 71, 118) | pointer is null | Compiler-generated null check; the timer pointers are never null |
+| `TcpConnection.cpp` lines 170, 175–176, 188, 200, 226 (20 branches) | `read`/`send` fail inside `handle_read`/`handle_write`; `SO_ERROR` other than reset or broken pipe | `Channel` runs the error callback before the read and write callbacks, and `handle_error` reads `SO_ERROR`, which clears the pending error. By the time `read`/`send` run, the error is gone and `read` returns 0 (normal close). These paths run only if an error arrives between `epoll_wait` and the system call; testing them needs system-call fault injection |
+| `TcpConnection.cpp` line 83 (2) | `send` fails with an error other than `EPIPE`/`ECONNRESET` | Same: needs fault injection |
+| `TcpConnection.cpp` lines 72, 82 (2) | output queued while not watching `EPOLLOUT`; `EAGAIN` different from `EWOULDBLOCK` | Impossible by construction (the code always enables writing when it queues) and on Linux (the two constants are equal) |
+| `TcpConnection.cpp` lines 31, 140 (2) | `assert` fails | Precondition violations abort by design |
+| `TcpConnection.cpp` lines 94, 144, 155, 167, 216, 219 (6) | a callback is not set | Low risk: an unset `std::function` is only skipped; not prioritised |
+| `TcpConnection.cpp` lines 133, 209 (2) | `force_close` queued after `shutdown`; `handle_close` reached twice in one event batch | Possible but timing-specific; not prioritised |
 
 ## 8. Techniques and tools
 
@@ -144,7 +167,7 @@ Existing tests are kept. New tests are added to `tests/buffer_test.cpp` and a ne
 | --- | --- | --- |
 | Unit and integration tests | Project's zero-dependency test framework (`tests/test_util.h`) | `tests/` |
 | Equivalence partitioning, boundary value analysis | This document | sections 4–6 |
-| Memory and UB checking | AddressSanitizer, UndefinedBehaviorSanitizer | CI job, fuzzer |
+| Memory, UB and data-race checking | AddressSanitizer, UndefinedBehaviorSanitizer, ThreadSanitizer | CI jobs, fuzzer |
 | Fuzzing with a reference model | libFuzzer: Buffer operations checked against `std::string` | `fuzz/` (#7) |
 | Coverage measurement | gcov + gcovr, branch coverage | `docs/coverage.md` |
 | Continuous integration | GitHub Actions | `.github/workflows/ci.yml` (#6) |
