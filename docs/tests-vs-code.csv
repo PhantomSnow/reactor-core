@@ -13,3 +13,7 @@ dd887a8,2026-12-21,TcpConnection tests C-01..C-06 and deterministic coverage (#2
 b9bd622,2026-12-21,"Mutation testing: 21 mutants, add B-15, C-07, C-08 (#27)",1624,1519
 f664f74,2026-12-21,Repeated fuzzing campaign (3 x 1 h) and fuzzer vs. Buffer mutants (#28),1624,1525
 db2d6ea,2026-12-21,Refactor Buffer::make_space under test protection (#9) (#29),1639,1525
+938b601,2026-12-21,Tests written vs. code written chart (#12) (#30),1639,1525
+4365e1f,2026-12-21,docs: second 3 x 1 h fuzz campaign with the stronger oracle (#31),1639,1525
+b704d7e,2026-12-21,docs: opposite-direction make_space mutant (#32),1639,1525
+2123c5d,2026-12-21,docs: How to run in README (#10) (#33),1639,1525
