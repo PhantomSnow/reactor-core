@@ -97,6 +97,16 @@ Add one entry each time AI meaningfully shapes code, tests, seeds or docs.
 - **What you had to fix:** nothing in the final version. The experiment shows that the unit tests alone would not have caught the most natural wrong refactoring
 - **Good prompt candidate for the report?** no
 
+### 2026-12-11 — Tests written vs. code written chart (#12)
+
+- **Tool:** Claude
+- **Task:** Produce the Category 3 "tests written vs. code written over time" graph from the repository history
+- **Prompt:** "#9 #12 都做" (do both #9 and #12)
+- **Output used:** `scripts/tests_vs_code.py`, `docs/tests-vs-code.csv`, `docs/tests-vs-code.png`
+- **Verification:** the counts are non-blank lines read with `git show` at each first-parent commit from `baseline`; the chart was rendered and checked by eye. Library code stays at 1,624 lines until the #9 refactoring (1,639); test code grows from 695 to 1,525. Commits not yet merged on GitHub are shaded and labelled; the chart must be regenerated after the pull requests are merged
+- **What you had to fix:** the first rendering had overlapping x-axis labels; replaced with short names
+- **Good prompt candidate for the report?** no
+
 ## LLM seed experiment (optional AI theme)
 
 | Harness | Seed set | Corpus size | Coverage @10 min | Coverage @60 min |
