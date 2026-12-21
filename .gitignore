@@ -15,3 +15,6 @@ temp/echo_raw
 *.gcov
 *.gcda
 *.gcno
+
+# fuzz campaign output (scripts/fuzz_campaign.py)
+fuzz-results/

@@ -33,6 +33,12 @@ void check_invariants(const Buffer& buf, const std::string& model) {
     FUZZ_CHECK(buf.readable_bytes() == model.size());
     FUZZ_CHECK(buf.view() == model);
     FUZZ_CHECK(buf.prependable_bytes() + buf.readable_bytes() + buf.writable_bytes() == buf.capacity());
+    // Once everything has been read, the indices are reset so the whole buffer can be reused
+    // (retrieve(R), retrieve_all, retrieve_until the end). Without this check the fuzzer could not
+    // see mutant M01 (docs/mutation.md): the data stays correct, only the space is wasted.
+    if (model.empty()) {
+        FUZZ_CHECK(buf.prependable_bytes() == Buffer::kCheapPrepend);
+    }
 }
 
 // append() must follow the space rules derived in the test strategy (section 5):
