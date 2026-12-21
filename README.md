@@ -78,6 +78,96 @@ Run the examples:
 curl http://127.0.0.1:8080/              # Hello, World!
 ```
 
+## How to run (Software Testing final project)
+
+Everything below runs on Linux or WSL2 (Ubuntu 22.04/24.04) from the repository root. The numbers
+it reproduces are explained in `docs/coverage.md`, `docs/mutation.md` and `docs/fuzzing.md`.
+
+### 1. Install the tools
+
+```bash
+sudo apt-get update
+sudo apt-get install -y build-essential cmake clang libclang-rt-18-dev python3 python3-pip pipx
+pipx install gcovr                 # coverage reports
+pip install matplotlib             # only for the tests-vs-code chart
+```
+
+`libclang-rt-18-dev` provides libFuzzer and is only needed for fuzzing; use the version that
+matches `clang --version`.
+
+### 2. Build and run all tests
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+```
+
+### 3. Sanitizers (ASan, UBSan, TSan)
+
+```bash
+for s in address undefined thread; do
+  cmake -S . -B build-$s -DCMAKE_BUILD_TYPE=Debug -DTINYNET_SANITIZER=$s
+  cmake --build build-$s -j
+done
+ctest --test-dir build-address
+ctest --test-dir build-undefined
+setarch -R ctest --test-dir build-thread    # TSan needs ASLR off on newer kernels
+```
+
+If a sanitizer aborts at start-up with "unexpected memory mapping", run
+`sudo sysctl vm.mmap_rnd_bits=28` (the CI does the same).
+
+### 4. Branch coverage (as measured in CI)
+
+```bash
+cmake -S . -B build-cov -DCMAKE_BUILD_TYPE=Debug \
+      -DTINYNET_BUILD_EXAMPLES=OFF -DTINYNET_BUILD_BENCHMARKS=OFF \
+      -DCMAKE_CXX_FLAGS="--coverage -O0 -fprofile-update=atomic" -DCMAKE_EXE_LINKER_FLAGS="--coverage"
+cmake --build build-cov -j && ctest --test-dir build-cov
+gcovr -r . build-cov --filter src/ --filter include/ \
+      --exclude-throw-branches --exclude-unreachable-branches --txt-metric branch
+```
+
+The baseline numbers (tag `baseline`) are reproduced with the commands in `docs/coverage.md`.
+
+### 5. Mutation score (21 mutants, about 6 minutes)
+
+```bash
+python3 scripts/mutation_score.py                  # baseline tests vs. current tests
+python3 scripts/mutation_score.py --suite current  # current tests only
+```
+
+Writes `docs/mutation-results.md`. Each mutant is applied to a copy of the source, built and tested
+in turn; the working tree is not modified.
+
+### 6. Fuzzing (Buffer, libFuzzer + ASan/UBSan)
+
+```bash
+CC=clang CXX=clang++ cmake -S . -B build-fuzz -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="-O1 -g" \
+      -DTINYNET_BUILD_FUZZERS=ON -DTINYNET_SANITIZER="address,undefined" \
+      -DTINYNET_BUILD_TESTS=OFF -DTINYNET_BUILD_EXAMPLES=OFF -DTINYNET_BUILD_BENCHMARKS=OFF
+cmake --build build-fuzz -j --target buffer_fuzzer
+mkdir -p fuzz-out/corpus && cp fuzz/corpus/buffer/* fuzz-out/corpus/
+./build-fuzz/fuzz/buffer_fuzzer -max_total_time=60 -artifact_prefix=fuzz-out/ fuzz-out/corpus
+
+# the 3 x 1 h campaign and the fuzzer against the Buffer mutants
+python3 scripts/fuzz_campaign.py campaign --runs 3 --seconds 3600
+python3 scripts/fuzz_campaign.py mutants  --runs 3 --seconds 300
+```
+
+### 7. Tests written vs. code written chart
+
+```bash
+python3 scripts/tests_vs_code.py    # writes docs/tests-vs-code.csv and docs/tests-vs-code.png
+```
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request: GCC and Clang builds, ASan, UBSan, TSan,
+branch coverage (HTML report as an artifact) and a 60-second fuzz run.
+`.github/workflows/fuzz-long.yml` runs the 1-hour fuzz campaign weekly or on demand.
+
 ## Usage
 
 ```cpp
@@ -226,6 +316,9 @@ can be reused; a repeating timer can safely cancel itself from inside its own ca
 include/tinynet/   public headers
 src/               implementation
 tests/             unit + end-to-end tests (dependency-free test harness, run by ctest)
+fuzz/              libFuzzer harness and seed corpus for Buffer
+scripts/           mutation score, fuzz campaign, tests-vs-code chart
+docs/              test strategy, coverage, mutation, fuzzing, refactoring, AI usage log
 examples/          echo_server, http_server (keep-alive + pipelining)
 benchmarks/        echo_bench (raw-epoll load generator), wrk_benchmark.sh
 temp/echo_raw.cpp  the original blocking single-client echo server this project grew from
