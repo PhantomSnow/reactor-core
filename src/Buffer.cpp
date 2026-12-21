@@ -52,16 +52,31 @@ void Buffer::ensure_writable(std::size_t len) {
 }
 
 void Buffer::make_space(std::size_t len) {
-    if (writable_bytes() + prependable_bytes() < len + kCheapPrepend) {
-        // 前後的空閒空間加起來還是不夠：只能擴容
-        buf_.resize(writer_ + len);
+    if (fits_after_compaction(len)) {
+        compact();
     } else {
-        // 空間其實夠，只是被已讀走的部分佔在前面：把可讀資料搬回開頭即可，不必配置新記憶體
-        std::size_t readable = readable_bytes();
-        std::copy(begin() + reader_, begin() + writer_, begin() + kCheapPrepend);
-        reader_ = kCheapPrepend;
-        writer_ = reader_ + readable;
+        grow(len);
     }
+}
+
+bool Buffer::fits_after_compaction(std::size_t len) const noexcept {
+    // 把可讀資料搬回開頭後，可寫空間 = writable + prependable - kCheapPrepend。
+    // 寫成「len + kCheapPrepend <= ...」而不是「len <= ... - kCheapPrepend」：
+    // prepend 之後 prependable 可能小於 kCheapPrepend，減法會在 size_t 上溢位。
+    return len + kCheapPrepend <= writable_bytes() + prependable_bytes();
+}
+
+void Buffer::compact() noexcept {
+    // 空間其實夠，只是被已讀走的部分佔在前面：把可讀資料搬回開頭即可，不必配置新記憶體
+    const std::size_t readable = readable_bytes();
+    std::copy(begin() + reader_, begin() + writer_, begin() + kCheapPrepend);
+    reader_ = kCheapPrepend;
+    writer_ = reader_ + readable;
+}
+
+void Buffer::grow(std::size_t len) {
+    // 前後的空閒空間加起來還是不夠：只能擴容
+    buf_.resize(writer_ + len);
 }
 
 ssize_t Buffer::read_fd(int fd, int* saved_errno) {

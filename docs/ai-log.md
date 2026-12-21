@@ -87,6 +87,16 @@ Add one entry each time AI meaningfully shapes code, tests, seeds or docs.
 - **What you had to fix:** the first harness oracle could not see M01 (data stays correct, only the index is not reset); found by running the fuzzer against the mutants, fixed by adding the reset invariant. Same seed did not always give the same number of executions to a crash between separate invocations (M04 seed 1: 9 950 in a smoke test, 5 392 in the recorded run), so only the recorded run is reported
 - **Good prompt candidate for the report?** no
 
+### 2026-12-11 — Safe refactoring of Buffer::make_space (#9)
+
+- **Tool:** Claude
+- **Task:** Refactor one piece of library code safely, and show with tests that behaviour did not change (Category 3 requirement)
+- **Prompt:** "#9 #12 都做" (do both #9 and #12), after the AI listed the report's missing Category 3 items
+- **Output used:** the refactoring of `src/Buffer.cpp` and `include/tinynet/Buffer.h`, `docs/refactoring.md`, the updated M02 string in `scripts/mutation_score.py`
+- **Verification:** before and after, in the same environment: tests 3 × 100% pass; `Buffer.cpp` branch coverage 21/25 both times; library 393/520 both times; mutation score 8/21 (baseline tests) and 20/21 (current tests) both times; ASan, UBSan, TSan pass; 2 × 60 s fuzzing, no crash. A deliberately wrong version (the subtraction form of the condition) passed every unit test but crashed the fuzzer on the saved regression seed in all 3 runs
+- **What you had to fix:** nothing in the final version. The experiment shows that the unit tests alone would not have caught the most natural wrong refactoring
+- **Good prompt candidate for the report?** no
+
 ## LLM seed experiment (optional AI theme)
 
 | Harness | Seed set | Corpus size | Coverage @10 min | Coverage @60 min |

@@ -123,7 +123,7 @@ def campaign(args):
     shutil.rmtree(merged, ignore_errors=True)
     os.makedirs(merged)
     dirs = [os.path.join(OUT, f"campaign-seed{s}", "corpus") for s in seeds]
-    r = subprocess.run([binary, "-merge=1", merged, *dirs], stdout=subprocess.PIPE,
+    r = subprocess.run([binary, "-merge=1", f"-artifact_prefix={merged}/", merged, *dirs], stdout=subprocess.PIPE,
                        stderr=subprocess.STDOUT, text=True)
     m = re.findall(r"MERGE-OUTER: (\d+) new files with (\d+) new features", r.stdout)
     merged_info = {"files": len(os.listdir(merged)), "features": int(m[-1][1]) if m else None}

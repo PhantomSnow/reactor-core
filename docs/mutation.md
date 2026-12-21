@@ -15,8 +15,9 @@ mutant; if every test still passes, the mutant *survived* and the tests have a g
   that hangs past the timeout counts as a kill. A mutant that does not compile would be excluded
   (none did). The script first checks that the unmutated code passes, so a kill always means the
   mutant changed the result.
-- Two suites run against the **same library code** (`git diff baseline HEAD -- src include` is
-  empty):
+- Two suites run against the **same library code**, the current `src/` and `include/`. Since the
+  `baseline` tag the only change there is the behaviour-preserving Buffer refactoring of #9
+  (`docs/refactoring.md`); the numbers below were measured both before and after it and are identical:
   - **baseline**: the tests at the `baseline` tag (before this course)
   - **current**: the tests in this repository
 - Environment: Ubuntu 24.04, GCC 13.3.0, CMake 3.28.3, Debug build, 2 cores. One full run of
