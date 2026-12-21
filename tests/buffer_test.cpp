@@ -325,4 +325,20 @@ TEST(b14_find_crlf_boundaries) {
     CHECK(empty.find_crlf() == nullptr);
 }
 
+// B-15  BVA append exactly W bytes when the reader has moved (P > 8): the data fits, so nothing
+//       moves; ensure_writable must not call make_space (found by mutant M04, docs/mutation.md)
+TEST(b15_append_exactly_writable_with_front_gap_does_not_move) {
+    Buffer buf;
+    std::string kept;
+    make_front_gap(buf, kept);
+    const std::size_t prependable = buf.prependable_bytes();
+    const std::size_t capacity = buf.capacity();
+    const std::string extra(buf.writable_bytes(), 'D');
+    buf.append(extra);
+    CHECK_EQ(buf.prependable_bytes(), prependable);
+    CHECK_EQ(buf.capacity(), capacity);
+    CHECK_EQ(buf.writable_bytes(), 0u);
+    CHECK_EQ(buf.retrieve_all_as_string(), kept + extra);
+}
+
 TEST_MAIN()
