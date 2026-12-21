@@ -68,10 +68,18 @@ def main():
     import matplotlib.pyplot as plt
 
     SHORT = [("test strategy", "Test\nstrategy"), ("Buffer unit", "Buffer\ntests"),
-             ("TimerQueue", "Timer\ntests"), ("Actions", "CI"), ("fuzzer", "Fuzz\nharness"),
+             ("TimerQueue", "Timer\ntests"), ("Actions", "CI"),
+             ("fuzzing campaign", "Repeated\nfuzzing"), ("fuzz campaign", "Repeated\nfuzzing"),
+             ("fuzzer", "Fuzz\nharness"),
              ("#26", "TcpConnection\ntests"), ("TcpConnection", "TcpConnection\ntests"),
-             ("mutation", "Mutation\nscore"), ("fuzz campaign", "Repeated\nfuzzing"),
+             ("mutation", "Mutation\nscore"),
              ("refactor", "Refactor\n(#9)"), ("#12", "Chart\n(#12)")]
+
+    # The chart shows only the changes that moved library or test code; commits that touch
+    # neither (docs, CI settings) are kept in the CSV but would only add flat steps here.
+    rows = [r for i, r in enumerate(rows)
+            if i == 0 or (r["library_lines"], r["test_lines"])
+            != (rows[i - 1]["library_lines"], rows[i - 1]["test_lines"])]
 
     def label(r, i):
         if i == 0:
@@ -117,7 +125,7 @@ def main():
     ax.spines["bottom"].set_color(grid)
     ax.tick_params(axis="y", colors=muted, length=0)
     ax.tick_params(axis="x", length=0)
-    ax.set_title("Tests written vs. code written, per merged change", loc="left", color=ink,
+    ax.set_title("Tests written vs. code written, per change to library or test code", loc="left", color=ink,
                  fontsize=12, fontweight="bold")
     fig.tight_layout()
     fig.savefig(os.path.join(REPO, "docs", "tests-vs-code.png"))
