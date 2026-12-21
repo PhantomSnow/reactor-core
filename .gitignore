@@ -18,3 +18,4 @@ temp/echo_raw
 
 # fuzz campaign output (scripts/fuzz_campaign.py)
 fuzz-results/
+__pycache__/

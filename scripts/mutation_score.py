@@ -5,8 +5,8 @@ Each mutant is one small, deliberate defect in the library (a flipped comparison
 statement, ...). For every mutant the script builds the library and the tests, runs the whole test
 suite, and records whether any test failed (mutant killed) or all passed (mutant survived).
 
-Two suites are compared on the same library code (src/ and include/ are unchanged since the
-`baseline` tag):
+Two suites are compared on the same library code (the current src/ and include/; since the
+`baseline` tag the only change there is the behaviour-preserving Buffer refactoring of #9):
   baseline  the tests as they were at the `baseline` tag
   current   the tests in the working tree
 
@@ -31,8 +31,8 @@ MUTANTS = [
     # ---- Buffer ----
     ("M01", "src/Buffer.cpp", "if (len < readable_bytes()) {", "if (len <= readable_bytes()) {",
      "retrieve(R) no longer resets the indices"),
-    ("M02", "src/Buffer.cpp", "if (writable_bytes() + prependable_bytes() < len + kCheapPrepend) {",
-     "if (writable_bytes() + prependable_bytes() <= len + kCheapPrepend) {",
+    ("M02", "src/Buffer.cpp", "return len + kCheapPrepend <= writable_bytes() + prependable_bytes();",
+     "return len + kCheapPrepend < writable_bytes() + prependable_bytes();",
      "make_space: off-by-one, grows when compacting would do"),
     ("M03", "src/Buffer.cpp", "writer_ = reader_ + readable;", "writer_ = reader_ + readable - 1;",
      "make_space: compaction drops the last byte"),

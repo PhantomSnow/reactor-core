@@ -61,6 +61,9 @@ private:
     char* begin() noexcept { return buf_.data(); }
     const char* begin() const noexcept { return buf_.data(); }
     void make_space(std::size_t len);
+    [[nodiscard]] bool fits_after_compaction(std::size_t len) const noexcept;
+    void compact() noexcept;
+    void grow(std::size_t len);
 
     std::vector<char> buf_;
     std::size_t reader_;
