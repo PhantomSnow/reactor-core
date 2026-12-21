@@ -1,0 +1,15 @@
+commit,date,subject,library_lines,test_lines
+87fe38b,2026-11-04,Initial import of reactor-core,1624,695
+4cde20c,2026-11-06,docs: add 16-CPU benchmark results and investigation of single-thread slowdown,1624,695
+b7bf6a4,2026-11-06,docs: use own WSL2 measurements throughout README,1624,695
+2769072,2026-11-26,"docs: add report outline, AI usage log and issue setup scripts (#1) (#19)",1624,695
+9d3db2c,2026-11-26,docs: record baseline coverage and how to reproduce it (#2) (#20),1624,695
+d121a98,2026-11-26,"docs: add test strategy for Buffer, TimerQueue and TcpConnection (#3) (#21)",1624,695
+7638e66,2026-11-26,Buffer unit tests B-01..B-14 (#22),1624,889
+6cfe024,2026-11-26,TimerQueue tests T-01..T-09 (#23),1624,1011
+110e967,2026-11-26,GitHub Actions CI (#24),1624,1011
+5191778,2026-11-26,Buffer fuzzer (#25),1624,1136
+dd887a8,2026-12-21,TcpConnection tests C-01..C-06 and deterministic coverage (#26) (#26),1624,1472
+b9bd622,2026-12-21,"Mutation testing: 21 mutants, add B-15, C-07, C-08 (#27)",1624,1519
+f664f74,2026-12-21,Repeated fuzzing campaign (3 x 1 h) and fuzzer vs. Buffer mutants (#28),1624,1525
+db2d6ea,2026-12-21,Refactor Buffer::make_space under test protection (#9) (#29),1639,1525
